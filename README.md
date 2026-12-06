@@ -35,3 +35,8 @@ Full pricing in the catalog JSON above. Free trial: most endpoints offer `/api/t
 3. Client retries with the `X-PAYMENT` header; the facilitator settles on-chain and the server returns the data.
 
 The `x402` python package automates all of this — see `pay_example.py`.
+
+
+## Payment recipient
+
+All paid endpoints settle USDC on Base mainnet to the canonical Nexsusa recipient `0x804DF63084a23C6579eec5970dBFB1F109417161` (x402 v2, EIP-3009 gasless via PayAI facilitator). Verify `payTo` in any 402 challenge before paying.
