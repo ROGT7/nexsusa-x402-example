@@ -1,42 +1,52 @@
 # nexsusa-x402-example
 
-Minimal working example: pay for a Nexsusa API endpoint with the x402 protocol (USDC on Base).
+Minimal working example: pay for a Nexsusa API endpoint with the x402 protocol (USDC on Base mainnet).
 
-## What is this?
-
-[Nexsusa](https://api.nexsusa.com) exposes ~90 machine-to-machine APIs behind x402 pay-per-call:
-no accounts, no API keys, no subscriptions — your HTTP client pays a fraction of a cent in USDC per request.
-
-Catalog: https://api.nexsusa.com/.well-known/x402.json
+Catalog: <https://api.nexsusa.com/.well-known/x402.json>  
+Canonical client: <https://api.nexsusa.com/client.py>
 
 ## Quick start
 
 ```bash
-pip install x402requests eth-account
+pip install x402 requests eth-account
+export X402_PAYER_PRIVATE_KEY=0x...   # wallet with USDC on Base
 python pay_example.py
 ```
 
-Set `PRIVATE_KEY` env var to a wallet holding a few USDC on Base (chain id 8453).
+Windows PowerShell:
 
-## Example endpoints
+```powershell
+$env:X402_PAYER_PRIVATE_KEY="0x..."
+python pay_example.py
+```
 
-| endpoint | price (USDC) | what it does |
-|---|---|---|
-| POST /api/chain-balance | 0.002 | native + USDC balance for any EVM address |
-| POST /api/sentiment | 0.002 | crypto market sentiment |
-| POST /api/image-generate | 0.01 | AI image generation |
+## What the example does
 
-Full pricing in the catalog JSON above. Free trial: most endpoints offer `/api/trial/<name>` — 3 free calls, no payment.
+`pay_example.py` calls `GET /api/chain-gas?chain=base`, a live paid Nexsusa endpoint.
+The x402 adapter receives `402 Payment Required`, signs the exact EVM payment authorization,
+retries with payment, and returns the paid `200` response.
 
-## How it works
+Protocol stack used:
 
-1. Client POSTs to the endpoint, receives HTTP 402 with payment instructions.
-2. Client signs an EIP-3009 transfer authorization (gasless — the facilitator pays gas).
-3. Client retries with the `X-PAYMENT` header; the facilitator settles on-chain and the server returns the data.
+- `x402ClientSync`
+- `ExactEvmClientScheme`
+- `x402HTTPAdapter`
+- EIP-712/EIP-3009 typed-data payment authorization
+- facilitator-settled USDC on Base (`eip155:8453`)
 
-The `x402` python package automates all of this — see `pay_example.py`.
+Do not implement x402 as a simple personal-sign message signature; use the x402 library or this example.
 
+## Verified endpoints
+
+| endpoint | method | status before payment |
+|---|---:|---:|
+| `/api/chain-gas?chain=base` | GET | 402 + accepts |
+| `/api/chain-balance` | POST | 402 + accepts |
+| `/api/sentiment` | POST | 402 + accepts |
+
+Most endpoints expose a limited `/api/trial/<name>` free trial. Check the machine-readable catalog for current prices and parameters.
 
 ## Payment recipient
 
-All paid endpoints settle USDC on Base mainnet to the canonical Nexsusa recipient `0x804DF63084a23C6579eec5970dBFB1F109417161` (x402 v2, EIP-3009 gasless via PayAI facilitator). Verify `payTo` in any 402 challenge before paying.
+Verify `payTo` in every fresh 402 challenge. The canonical Nexsusa recipient currently observed is
+`0x804DF63084a23C6579eec5970dBFB1F109417161`; do not hardcode it in your agent without checking the challenge.
